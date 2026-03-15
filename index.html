@@ -1,0 +1,662 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html>
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta http-equiv="Content-Style-Type" content="text/css">
+  <title></title>
+  <meta name="Generator" content="Cocoa HTML Writer">
+  <meta name="CocoaVersion" content="2575.7">
+  <style type="text/css">
+    p.p1 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px Helvetica}
+    p.p2 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px Helvetica; min-height: 14.0px}
+  </style>
+</head>
+<body>
+<p class="p1">import React, { useState, useEffect, useRef, useMemo } from 'react';</p>
+<p class="p1">import {<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>Mic,<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>Trash2,<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>Save,<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>Volume2,<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>VolumeX,</p>
+<p class="p1"><span class="Apple-converted-space">  </span>X,<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>Mail,<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>Heart,<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>History,<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>Loader2,<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>Library,<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>BookOpen,</p>
+<p class="p1"><span class="Apple-converted-space">  </span>MousePointer2,</p>
+<p class="p1"><span class="Apple-converted-space">  </span>Maximize2,</p>
+<p class="p1"><span class="Apple-converted-space">  </span>ChevronLeft,</p>
+<p class="p1"><span class="Apple-converted-space">  </span>ChevronRight,</p>
+<p class="p1"><span class="Apple-converted-space">  </span>Sparkles,</p>
+<p class="p1"><span class="Apple-converted-space">  </span>Zap,</p>
+<p class="p1"><span class="Apple-converted-space">  </span>RotateCcw,</p>
+<p class="p1"><span class="Apple-converted-space">  </span>Info, // 【修改】移除 Music as MusicIcon</p>
+<p class="p1"><span class="Apple-converted-space">  </span>Pause,</p>
+<p class="p1"><span class="Apple-converted-space">  </span>Play</p>
+<p class="p1">} from 'lucide-react';</p>
+<p class="p1">import { motion, AnimatePresence } from 'framer-motion';</p>
+<p class="p1">import { initializeApp } from 'firebase/app';</p>
+<p class="p1">import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from 'firebase/auth';</p>
+<p class="p1">import { getFirestore, collection, doc, setDoc, onSnapshot, query, deleteDoc } from 'firebase/firestore';</p>
+<p class="p2"><br></p>
+<p class="p1">// --- 全局配置 ---</p>
+<p class="p1">const firebaseConfig = JSON.parse(__firebase_config);</p>
+<p class="p1">const app = initializeApp(firebaseConfig);</p>
+<p class="p1">const auth = getAuth(app);</p>
+<p class="p1">const db = getFirestore(app);</p>
+<p class="p1">const appId = typeof __app_id !== 'undefined' ? __app_id : 'adas-journal-ritual';</p>
+<p class="p1">const apiKey = "";<span class="Apple-converted-space"> </span></p>
+<p class="p2"><br></p>
+<p class="p1">// 【修改】移除了 BG_MUSIC_SOURCES 背景音乐常量</p>
+<p class="p2"><br></p>
+<p class="p1">const FONTS = {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>serif: "'Cormorant Garamond', serif",</p>
+<p class="p1"><span class="Apple-converted-space">  </span>sans: "'Inter', sans-serif",</p>
+<p class="p1"><span class="Apple-converted-space">  </span>mono: "'Space Mono', monospace"</p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">const EROSION_PARAMS = {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>inner: 0.32, outer: 0.94, feather: 0.12, erosionStrength: 0.45, noiseScale: 6.5,<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>particleLimit: 220000, interactiveRadius: 110, repulsionStrength: 70<span class="Apple-converted-space">   </span></p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">// --- 工具函数 ---</p>
+<p class="p1">const fetchWithRetry = async (url, options, retries = 5) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>for (let i = 0; i &lt; retries; i++) {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>try {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const response = await fetch(url, options);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>if (response.ok) return await response.json();</p>
+<p class="p1"><span class="Apple-converted-space">    </span>} catch (e) {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>if (i === retries - 1) throw e;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>await new Promise(r =&gt; setTimeout(r, Math.pow(2, i) * 1000));</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">const safeJsonParse = (text) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if (!text) return null;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>try {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>return JSON.parse(text);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>} catch (e) {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const cleaned = text.replace(/```json/g, "").replace(/```/g, "").trim();</p>
+<p class="p1"><span class="Apple-converted-space">    </span>try {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>return JSON.parse(cleaned);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>} catch (e2) {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const start = cleaned.indexOf('{');</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const end = cleaned.lastIndexOf('}');</p>
+<p class="p1"><span class="Apple-converted-space">      </span>if (start !== -1 &amp;&amp; end !== -1) return JSON.parse(cleaned.substring(start, end + 1));</p>
+<p class="p1"><span class="Apple-converted-space">      </span>throw e2;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">const compressImage = (base64Str, maxWidth = 1000, quality = 0.6) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>return new Promise((resolve) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const img = new Image();</p>
+<p class="p1"><span class="Apple-converted-space">    </span>img.src = base64Str;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>img.onload = () =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const canvas = document.createElement('canvas');</p>
+<p class="p1"><span class="Apple-converted-space">      </span>let width = img.width, height = img.height;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>if (width &gt; maxWidth) {</p>
+<p class="p1"><span class="Apple-converted-space">        </span>height = Math.round((height * maxWidth) / width);</p>
+<p class="p1"><span class="Apple-converted-space">        </span>width = maxWidth;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>canvas.width = width; canvas.height = height;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const ctx = canvas.getContext('2d');</p>
+<p class="p1"><span class="Apple-converted-space">      </span>ctx.drawImage(img, 0, 0, width, height);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>resolve(canvas.toDataURL('image/jpeg', quality));</p>
+<p class="p1"><span class="Apple-converted-space">    </span>};</p>
+<p class="p1"><span class="Apple-converted-space">    </span>img.onerror = () =&gt; resolve(base64Str);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>});</p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">const pcmToWav = (pcmBase64, sampleRate = 24000) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const binaryString = window.atob(pcmBase64);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const len = binaryString.length;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const bytes = new Uint8Array(len);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>for (let i = 0; i &lt; len; i++) bytes[i] = binaryString.charCodeAt(i);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const buffer = bytes.buffer;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const wavHeader = new ArrayBuffer(44);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const view = new DataView(wavHeader);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const writeString = (offset, string) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>for (let i = 0; i &lt; string.length; i++) view.setUint8(offset + i, string.charCodeAt(i));</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p1"><span class="Apple-converted-space">  </span>writeString(0, 'RIFF');</p>
+<p class="p1"><span class="Apple-converted-space">  </span>view.setUint32(4, 36 + buffer.byteLength, true);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>writeString(8, 'WAVE');</p>
+<p class="p1"><span class="Apple-converted-space">  </span>writeString(12, 'fmt ');</p>
+<p class="p1"><span class="Apple-converted-space">  </span>view.setUint32(16, 16, true);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>view.setUint16(20, 1, true);<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>view.setUint16(22, 1, true);<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>view.setUint32(24, sampleRate, true);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>view.setUint32(28, sampleRate * 2, true);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>view.setUint16(32, 2, true);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>view.setUint16(34, 16, true);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>writeString(36, 'data');</p>
+<p class="p1"><span class="Apple-converted-space">  </span>view.setUint32(40, buffer.byteLength, true);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const blob = new Blob([wavHeader, buffer], { type: 'audio/wav' });</p>
+<p class="p1"><span class="Apple-converted-space">  </span>return URL.createObjectURL(blob);</p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">// --- Garden VR 画廊组件 ---</p>
+<p class="p1">const GardenVRGallery = ({ entries }) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const containerRef = useRef(null);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const rendererRef = useRef(null);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const animationFrameId = useRef(null);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [activeIndex, setActiveIndex] = useState(0);</p>
+<p class="p2"><span class="Apple-converted-space">  </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const state = useRef({</p>
+<p class="p1"><span class="Apple-converted-space">    </span>isDragging: false,</p>
+<p class="p1"><span class="Apple-converted-space">    </span>lastX: 0,</p>
+<p class="p1"><span class="Apple-converted-space">    </span>lastY: 0,</p>
+<p class="p1"><span class="Apple-converted-space">    </span>targetGalleryX: 0,</p>
+<p class="p1"><span class="Apple-converted-space">    </span>currentGalleryX: 0,</p>
+<p class="p1"><span class="Apple-converted-space">    </span>targetRotationY: 0,</p>
+<p class="p1"><span class="Apple-converted-space">    </span>targetRotationX: 0,</p>
+<p class="p1"><span class="Apple-converted-space">    </span>currentRotationY: 0,</p>
+<p class="p1"><span class="Apple-converted-space">    </span>currentRotationX: 0,</p>
+<p class="p1"><span class="Apple-converted-space">    </span>lastComputedIdx: 0</p>
+<p class="p1"><span class="Apple-converted-space">  </span>});</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const spacing = 1100;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const targetW = 600;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const targetH = 800;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>useEffect(() =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const THREE = window.THREE;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (!THREE || !entries || entries.length === 0) return;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>const scene = new THREE.Scene();</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 10000);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>camera.position.set(0, 0, 1000);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });</p>
+<p class="p1"><span class="Apple-converted-space">    </span>renderer.setSize(window.innerWidth, window.innerHeight);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));</p>
+<p class="p1"><span class="Apple-converted-space">    </span>rendererRef.current = renderer;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (containerRef.current) containerRef.current.appendChild(renderer.domElement);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>const linearGroup = new THREE.Group();</p>
+<p class="p1"><span class="Apple-converted-space">    </span>scene.add(linearGroup);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>const loader = new THREE.TextureLoader();</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const specimens = [];</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>entries.forEach((entry, idx) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>loader.load(entry.image, (texture) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const gridX = 320; const gridY = 400;<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">        </span>const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d');</p>
+<p class="p1"><span class="Apple-converted-space">        </span>canvas.width = gridX; canvas.height = gridY;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const imgAspect = texture.image.height / texture.image.width;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const targetAspect = gridY / gridX;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>let sx, sy, sw, sh;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>if (imgAspect &gt; targetAspect) {</p>
+<p class="p1"><span class="Apple-converted-space">          </span>sw = texture.image.width; sh = sw * targetAspect; sx = 0; sy = (texture.image.height - sh) / 2;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>} else {</p>
+<p class="p1"><span class="Apple-converted-space">          </span>sh = texture.image.height; sw = sh / targetAspect; sy = 0; sx = (texture.image.width - sw) / 2;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>ctx.drawImage(texture.image, sx, sy, sw, sh, 0, 0, gridX, gridY);</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const imgData = ctx.getImageData(0, 0, gridX, gridY).data;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>const pos = new Float32Array(gridX * gridY * 3);</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const colors = new Float32Array(gridX * gridY * 3);</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const aSeed = new Float32Array(gridX * gridY);</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const aNoise = new Float32Array(gridX * gridY);</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const instanceSeed = Math.random() * 1000.0;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>for (let y = 0; y &lt; gridY; y++) {</p>
+<p class="p1"><span class="Apple-converted-space">          </span>for (let x = 0; x &lt; gridX; x++) {</p>
+<p class="p1"><span class="Apple-converted-space">            </span>const i3 = (y * gridX + x) * 3; const idx_img = (y * gridX + x) * 4;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>const u = x / (gridX - 1); const v = y / (gridY - 1);</p>
+<p class="p1"><span class="Apple-converted-space">            </span>pos[i3] = (u - 0.5) * targetW;<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">            </span>pos[i3+1] = (0.5 - v) * targetH;<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">            </span>pos[i3+2] = (Math.random() - 0.5) * 10;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>colors[i3] = imgData[idx_img] / 255; colors[i3+1] = imgData[idx_img+1] / 255; colors[i3+2] = imgData[idx_img+2] / 255;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>aSeed[y * gridX + x] = instanceSeed; aNoise[y * gridX + x] = Math.random();</p>
+<p class="p1"><span class="Apple-converted-space">          </span>}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const geo = new THREE.BufferGeometry();</p>
+<p class="p1"><span class="Apple-converted-space">        </span>geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));</p>
+<p class="p1"><span class="Apple-converted-space">        </span>geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));</p>
+<p class="p1"><span class="Apple-converted-space">        </span>geo.setAttribute('aSeed', new THREE.BufferAttribute(aSeed, 1));</p>
+<p class="p1"><span class="Apple-converted-space">        </span>geo.setAttribute('aNoise', new THREE.BufferAttribute(aNoise, 1));</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>const mat = new THREE.ShaderMaterial({</p>
+<p class="p1"><span class="Apple-converted-space">          </span>transparent: true, blending: THREE.AdditiveBlending, vertexColors: true,</p>
+<p class="p1"><span class="Apple-converted-space">          </span>uniforms: { uTime: { value: 0 } },</p>
+<p class="p1"><span class="Apple-converted-space">          </span>vertexShader: `</p>
+<p class="p1"><span class="Apple-converted-space">            </span>attribute float aSeed; attribute float aNoise;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>varying vec3 vColor; varying float vEdgeMask; varying float vDissipation;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>uniform float uTime;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>float hash(float n) { return fract(sin(n) * 43758.5453123); }</p>
+<p class="p1"><span class="Apple-converted-space">            </span>float noise(vec2 p) { return hash(p.x + p.y * 57.0); }</p>
+<p class="p1"><span class="Apple-converted-space">            </span>void main() {</p>
+<p class="p1"><span class="Apple-converted-space">              </span>vColor = color; vec3 p = position;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>vec2 uv = vec2((p.x / 600.0) + 0.5, (p.y / 800.0) + 0.5);</p>
+<p class="p1"><span class="Apple-converted-space">              </span>float dist = length(uv - 0.5) * 2.1;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>float n = noise(uv * 14.0 + aSeed) * 0.25;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>vEdgeMask = smoothstep(0.92 + n, 0.6 + n, dist);</p>
+<p class="p1"><span class="Apple-converted-space">              </span>float centerMask = smoothstep(0.45, 0.1, length(uv - 0.5));</p>
+<p class="p1"><span class="Apple-converted-space">              </span>vEdgeMask = max(vEdgeMask, centerMask);</p>
+<p class="p1"><span class="Apple-converted-space">              </span>vDissipation = pow(1.0 - vEdgeMask, 4.0);</p>
+<p class="p1"><span class="Apple-converted-space">              </span>float drift = uTime * 1.5;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>p.z += sin(drift + aNoise * 20.0) * 40.0 * vDissipation;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>p.x += cos(drift * 0.6 + aNoise * 12.0) * 15.0 * vDissipation;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>p.y += sin(drift * 0.8 + aNoise * 15.0) * 15.0 * vDissipation;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);</p>
+<p class="p1"><span class="Apple-converted-space">              </span>gl_PointSize = 1.65 * (vEdgeMask * 1.3 + 0.1) * (2000.0 / -mvPosition.z);</p>
+<p class="p1"><span class="Apple-converted-space">              </span>gl_Position = projectionMatrix * mvPosition;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>`,</p>
+<p class="p1"><span class="Apple-converted-space">          </span>fragmentShader: `</p>
+<p class="p1"><span class="Apple-converted-space">            </span>varying vec3 vColor; varying float vEdgeMask; varying float vDissipation;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>void main() {</p>
+<p class="p1"><span class="Apple-converted-space">              </span>float d = distance(gl_PointCoord, vec2(0.5));</p>
+<p class="p1"><span class="Apple-converted-space">              </span>if (d &gt; 0.5 || vEdgeMask &lt; 0.005) discard;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>float alpha = (1.0 - d * 2.0) * (vEdgeMask * 0.9 + vDissipation * 0.12);</p>
+<p class="p1"><span class="Apple-converted-space">              </span>gl_FragColor = vec4(vColor, alpha * 0.9);</p>
+<p class="p1"><span class="Apple-converted-space">            </span>}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>`</p>
+<p class="p1"><span class="Apple-converted-space">        </span>});</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const points = new THREE.Points(geo, mat);</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const specimenWrapper = new THREE.Group();</p>
+<p class="p1"><span class="Apple-converted-space">        </span>specimenWrapper.position.x = idx * spacing;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const interactiveGroup = new THREE.Group();</p>
+<p class="p1"><span class="Apple-converted-space">        </span>interactiveGroup.add(points);</p>
+<p class="p1"><span class="Apple-converted-space">        </span>specimenWrapper.add(interactiveGroup);</p>
+<p class="p1"><span class="Apple-converted-space">        </span>linearGroup.add(specimenWrapper);</p>
+<p class="p1"><span class="Apple-converted-space">        </span>specimens.push({ points, interactiveGroup, wrapper: specimenWrapper });</p>
+<p class="p1"><span class="Apple-converted-space">      </span>});</p>
+<p class="p1"><span class="Apple-converted-space">    </span>});</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>const onMouseDown = (e) =&gt; { state.current.isDragging = true; state.current.lastX = e.clientX; state.current.lastY = e.clientY; };</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const onMouseMove = (e) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>if (!state.current.isDragging) return;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const dx = e.clientX - state.current.lastX; const dy = e.clientY - state.current.lastY;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>state.current.targetGalleryX += dx * 1.7; state.current.targetRotationY += dx * 0.0075; state.current.targetRotationX += dy * 0.0075;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>state.current.lastX = e.clientX; state.current.lastY = e.clientY;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>};</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const onMouseUp = () =&gt; state.current.isDragging = false;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>window.addEventListener('mousedown', onMouseDown); window.addEventListener('mousemove', onMouseMove); window.addEventListener('mouseup', onMouseUp);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>const animate = () =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>animationFrameId.current = requestAnimationFrame(animate);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const time = Date.now() * 0.001;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>state.current.currentGalleryX += (state.current.targetGalleryX - state.current.currentGalleryX) * 0.08;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>linearGroup.position.x = state.current.currentGalleryX;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const computedIdx = Math.max(0, Math.min(entries.length - 1, Math.round(-state.current.currentGalleryX / spacing)));</p>
+<p class="p1"><span class="Apple-converted-space">      </span>if (computedIdx !== state.current.lastComputedIdx) { setActiveIndex(computedIdx); state.current.lastComputedIdx = computedIdx; }</p>
+<p class="p1"><span class="Apple-converted-space">      </span>state.current.currentRotationY += (state.current.targetRotationY - state.current.currentRotationY) * 0.1;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>state.current.currentRotationX += (state.current.targetRotationX - state.current.currentRotationX) * 0.1;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>specimens.forEach((s) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">        </span>if (s.points &amp;&amp; s.points.material.uniforms) {</p>
+<p class="p1"><span class="Apple-converted-space">          </span>s.points.material.uniforms.uTime.value = time;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>s.interactiveGroup.rotation.y = state.current.currentRotationY;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>s.interactiveGroup.rotation.x = state.current.currentRotationX;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>});</p>
+<p class="p1"><span class="Apple-converted-space">      </span>renderer.render(scene, camera);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>};</p>
+<p class="p1"><span class="Apple-converted-space">    </span>animate();</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>const handleResize = () =&gt; { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); };</p>
+<p class="p1"><span class="Apple-converted-space">    </span>window.addEventListener('resize', handleResize);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>return () =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>window.removeEventListener('mousedown', onMouseDown); window.removeEventListener('mousemove', onMouseMove); window.removeEventListener('mouseup', onMouseUp); window.removeEventListener('resize', handleResize);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>cancelAnimationFrame(animationFrameId.current); if (rendererRef.current) rendererRef.current.dispose();</p>
+<p class="p1"><span class="Apple-converted-space">    </span>};</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}, [entries]);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>return (</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;div className="relative w-full h-full cursor-grab active:cursor-grabbing bg-black"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;div ref={containerRef} className="w-full h-full" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;div className="absolute inset-0 pointer-events-none bg-radial-gradient from-transparent via-black/50 to-black" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;div className="absolute bottom-16 w-full flex justify-center items-center gap-4 px-10 pointer-events-none"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;AnimatePresence&gt;{entries.map((_, i) =&gt; (</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;motion.div key={i} animate={{ width: activeIndex === i ? 28 : 6, opacity: activeIndex === i ? 0.9 : 0.15, backgroundColor: activeIndex === i ? "#fbbf24" : "#ffffff" }} className="h-1 rounded-full transition-all duration-700" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>))}&lt;/AnimatePresence&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>);</p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">// --- SculptureRenderer ---</p>
+<p class="p1">const SculptureRenderer = ({ src, isConverging }) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const containerRef = useRef(null);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const mouse = useRef({ x: 0, y: 0 });</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const worldMouse = useRef({ x: 0, y: 0, z: 0 });</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const animationFrameIdRef = useRef(null);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>useEffect(() =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const THREE = window.THREE; if (!THREE) return;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>let scene, camera, renderer, points, corePlane, interactionPlane, raycaster, mouseVec, originalPos;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 1, 4000); camera.position.z = 800;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); renderer.setSize(window.innerWidth, window.innerHeight); renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (containerRef.current) containerRef.current.appendChild(renderer.domElement);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>raycaster = new THREE.Raycaster(); mouseVec = new THREE.Vector2();</p>
+<p class="p1"><span class="Apple-converted-space">    </span>new THREE.TextureLoader().load(src, (texture) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const aspect = texture.image.height / texture.image.width;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const meshW = window.innerWidth * 0.42, meshH = meshW * aspect;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const sampleW = 512, sampleH = Math.floor(512 * aspect);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d'); canvas.width = sampleW; canvas.height = sampleH; ctx.drawImage(texture.image, 0, 0, sampleW, sampleH);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const imgData = ctx.getImageData(0, 0, sampleW, sampleH).data;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const noiseGen = PseudoNoise2D(Math.random() * 888);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const maskArray = new Uint8Array(sampleW * sampleH);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>for (let y = 0; y &lt; sampleH; y++) {</p>
+<p class="p1"><span class="Apple-converted-space">        </span>for (let x = 0; x &lt; sampleW; x++) {</p>
+<p class="p1"><span class="Apple-converted-space">          </span>const u = x / sampleW, v = y / sampleH;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>const dx = (u - 0.5) * 2.0, dy = (v - 0.5) * 2.0; const d = Math.sqrt(dx*dx + dy*dy);</p>
+<p class="p1"><span class="Apple-converted-space">          </span>const n = noiseGen(u * EROSION_PARAMS.noiseScale, v * EROSION_PARAMS.noiseScale) * 0.5 + 0.5;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>const limit = EROSION_PARAMS.outer - (n * EROSION_PARAMS.erosionStrength);</p>
+<p class="p1"><span class="Apple-converted-space">          </span>maskArray[y * sampleW + x] = Math.max(0, 1.0 - Math.max(0, Math.min(1, (d - (limit - EROSION_PARAMS.feather)) / (EROSION_PARAMS.feather * 2.8)))) * 255;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const maskTex = new THREE.DataTexture(maskArray, sampleW, sampleH, THREE.LuminanceFormat); maskTex.needsUpdate = true;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const planeMat = new THREE.ShaderMaterial({</p>
+<p class="p1"><span class="Apple-converted-space">        </span>uniforms: { uTexture: { value: texture }, uMask: { value: maskTex }, uTime: { value: 0 }, uOpacity: { value: 1.0 } },</p>
+<p class="p1"><span class="Apple-converted-space">        </span>transparent: true,</p>
+<p class="p1"><span class="Apple-converted-space">        </span>vertexShader: `uniform float uTime; uniform sampler2D uMask; varying vec2 vUv; varying float vDisp; void main(){ vUv=uv; float m=texture2D(uMask,uv).r; float activity=pow(1.0-m, 1.4)*28.0; vec3 p=position; p.z += sin(uTime*1.8+p.x*0.04)*activity; p.z += cos(uTime*1.5+p.y*0.04)*activity; vDisp=activity; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0); }`,</p>
+<p class="p1"><span class="Apple-converted-space">        </span>fragmentShader: `uniform sampler2D uTexture; uniform sampler2D uMask; uniform float uOpacity; varying vec2 vUv; varying float vDisp; void main(){ vec4 t=texture2D(uTexture,vUv); float m=texture2D(uMask,vUv).r; gl_FragColor=vec4(t.rgb+vDisp*0.006, t.a*m*uOpacity); }`</p>
+<p class="p1"><span class="Apple-converted-space">      </span>});</p>
+<p class="p1"><span class="Apple-converted-space">      </span>corePlane = new THREE.Mesh(new THREE.PlaneBufferGeometry(meshW, meshH, 128, 128), planeMat); corePlane.position.y = 20; scene.add(corePlane);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>interactionPlane = new THREE.Mesh(new THREE.PlaneGeometry(meshW * 5, meshH * 5), new THREE.MeshBasicMaterial({ visible: false })); interactionPlane.position.y = 20; scene.add(interactionPlane);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const pCount = EROSION_PARAMS.particleLimit; const pos = new Float32Array(pCount * 3), cols = new Float32Array(pCount * 3), orig = new Float32Array(pCount * 3), pMs = new Float32Array(pCount);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>let curr = 0;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>for(let i=0; i&lt;pCount*6 &amp;&amp; curr&lt;pCount; i++) {</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const u=Math.random(), v=Math.random(); const mx=Math.floor(u*(sampleW-1)), my=Math.floor(v*(sampleH-1));</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const m = maskArray[my*sampleW+mx]/255; if(m &gt; 0.98 || m &lt; 0.05 || Math.random() &gt; (1.1-m)) continue;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const idx = ((sampleH-1-my)*sampleW+mx)*4, i3 = curr*3;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>pos[i3]=(u-0.5)*meshW; pos[i3+1]=(v-0.5)*meshH + 20; pos[i3+2]=(Math.random()-0.5)*10;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>orig[i3]=pos[i3]; orig[i3+1]=pos[i3+1]; orig[i3+2]=pos[i3+2];</p>
+<p class="p1"><span class="Apple-converted-space">        </span>cols[i3]=imgData[idx]/255*1.6; cols[i3+1]=imgData[idx+1]/255*1.6; cols[i3+2]=imgData[idx+2]/255*1.6; pMs[curr]=m; curr++;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>originalPos = orig.slice(0, curr*3);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos.slice(0, curr*3), 3)); geo.setAttribute('color', new THREE.BufferAttribute(cols.slice(0, curr*3), 3)); geo.userData = { m: pMs.slice(0, curr) };</p>
+<p class="p1"><span class="Apple-converted-space">      </span>points = new THREE.Points(geo, new THREE.PointsMaterial({ size:1.6, vertexColors:true, transparent:true, opacity:0.85, blending: THREE.AdditiveBlending })); scene.add(points);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>const animate = () =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">        </span>animationFrameIdRef.current = requestAnimationFrame(animate); const t = Date.now()*0.001;<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">        </span>mouseVec.set(mouse.current.x, mouse.current.y); raycaster.setFromCamera(mouseVec, camera);</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const intersects = raycaster.intersectObject(interactionPlane); if (intersects.length &gt; 0) { worldMouse.current.x = intersects[0].point.x; worldMouse.current.y = intersects[0].point.y; }</p>
+<p class="p1"><span class="Apple-converted-space">        </span>if(corePlane) { corePlane.material.uniforms.uTime.value = t; if (isConverging) corePlane.material.uniforms.uOpacity.value *= 0.95; }</p>
+<p class="p1"><span class="Apple-converted-space">        </span>if(points &amp;&amp; points.geometry.attributes.position) {</p>
+<p class="p1"><span class="Apple-converted-space">          </span>const pa = points.geometry.attributes.position.array, m = points.geometry.userData.m;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>for(let i=0; i&lt;m.length; i++) {</p>
+<p class="p1"><span class="Apple-converted-space">            </span>const i3=i*3, act = Math.pow(1.0 - m[i], 1.5) * 32.0;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>let tx = originalPos[i3] + Math.sin(t*1.8 + originalPos[i3]*0.05) * act * 0.3; let ty = originalPos[i3+1] + Math.cos(t*1.6 + originalPos[i3+1]*0.05) * act * 0.3; let tz = originalPos[i3+2] + Math.sin(t*2.0 + i) * act * 0.6; if (isConverging) { tx = 0; ty = 0; tz = 0; }</p>
+<p class="p1"><span class="Apple-converted-space">            </span>const dx = pa[i3] - worldMouse.current.x, dy = pa[i3+1] - worldMouse.current.y; const dSq = dx*dx + dy*dy, radSq = Math.pow(EROSION_PARAMS.interactiveRadius, 2);</p>
+<p class="p1"><span class="Apple-converted-space">            </span>if(!isConverging &amp;&amp; dSq &lt; radSq) { const dist = Math.sqrt(dSq), force = Math.pow(1.0 - dist/EROSION_PARAMS.interactiveRadius, 2.0); tx += (dx / (dist + 1)) * force * EROSION_PARAMS.repulsionStrength; ty += (dy / (dist + 1)) * force * EROSION_PARAMS.repulsionStrength; tz += force * 80.0; }</p>
+<p class="p1"><span class="Apple-converted-space">            </span>pa[i3] += (tx - pa[i3]) * 0.12; pa[i3+1] += (ty - pa[i3+1]) * 0.12; pa[i3+2] += (tz - pa[i3+2]) * 0.12;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>points.geometry.attributes.position.needsUpdate = true;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>renderer.render(scene, camera);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>};</p>
+<p class="p1"><span class="Apple-converted-space">      </span>animate();</p>
+<p class="p1"><span class="Apple-converted-space">    </span>});</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const onMove = (e) =&gt; { mouse.current.x = (e.clientX / window.innerWidth) * 2 - 1; mouse.current.y = -(e.clientY / window.innerHeight) * 2 + 1; };</p>
+<p class="p1"><span class="Apple-converted-space">    </span>window.addEventListener('mousemove', onMove); return () =&gt; { window.removeEventListener('mousemove', onMove); cancelAnimationFrame(animationFrameIdRef.current); renderer.dispose(); };</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}, [src, isConverging]);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>return &lt;div ref={containerRef} className="fixed inset-0 pointer-events-none z-0" /&gt;;</p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">// --- MemoryArtifact ---</p>
+<p class="p1">const MemoryArtifact = ({ entry, onDelete }) =&gt; (</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;motion.div initial={{ opacity: 0, scale: 0.9, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} className="w-full max-sm:w-[90vw] max-w-sm aspect-[3/4] bg-[#fdfaf2] text-[#332e27] shadow-[20px_20px_60px_rgba(0,0,0,0.9)] relative flex flex-col p-8 overflow-hidden" style={{ clipPath: 'polygon(0% 0.5%, 100% 0%, 99.5% 99.5%, 0.5% 100%)', backgroundImage: `url("https://www.transparenttextures.com/patterns/old-mathematics.png")` }}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;div className="absolute top-6 left-6 z-10"&gt;&lt;div className="p-2 pb-5 bg-white shadow-xl rounded-sm w-36 flex flex-col gap-2 border border-black/5 rotate-[-5deg]"&gt;&lt;div className="aspect-square w-full overflow-hidden bg-zinc-100"&gt;&lt;img src={entry.image} className="w-full h-full object-cover" /&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;div className="absolute top-8 right-8 text-right font-mono opacity-40"&gt;&lt;p className="text-[7px] uppercase mb-1"&gt;Archive ID&lt;/p&gt;&lt;p className="text-[10px] font-bold italic"&gt;{entry.id.slice(-6)}&lt;/p&gt;&lt;div className="mt-4"&gt;&lt;p className="text-[7px] uppercase mb-1"&gt;Anchor&lt;/p&gt;&lt;p className="text-[9px] font-serif italic"&gt;{entry.date}&lt;/p&gt;&lt;/div&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;div className="mt-44 flex-1 flex flex-col min-h-0"&gt;&lt;div className="mb-4 flex-1 overflow-hidden"&gt;&lt;p className="text-[10px] tracking-[0.3em] uppercase opacity-20 font-black mb-1"&gt;Archive Summary&lt;/p&gt;&lt;div className="h-full overflow-y-auto pr-2 scrollbar-thin"&gt;&lt;h2 className="text-xl font-light italic leading-relaxed text-zinc-800" style={{ fontFamily: FONTS.serif }}&gt;{entry.memorySummary}&lt;/h2&gt;&lt;/div&gt;&lt;/div&gt;&lt;div className="w-full h-px bg-black/10 mb-5" /&gt;&lt;div className="h-32"&gt;&lt;div className="space-y-3 text-zinc-800"&gt;&lt;div className="flex items-center gap-3 opacity-30"&gt;&lt;Heart size={10} fill="currentColor" /&gt;&lt;p className="text-[9px] uppercase font-black"&gt;Supportive Notes&lt;/p&gt;&lt;/div&gt;&lt;p className="text-base font-light italic text-zinc-600 leading-relaxed overflow-y-auto max-h-20" style={{ fontFamily: FONTS.serif }}&gt;{entry.encouragement}&lt;/p&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;div className="mt-6 pt-4 flex justify-between items-center border-t border-black/10 opacity-40"&gt;&lt;button onClick={() =&gt; onDelete(entry.id)} className="text-[8px] tracking-[0.5em] uppercase font-black hover:text-red-700"&gt;DE-ARCHIVE&lt;/button&gt;&lt;Mail size={14} className="stroke-black/30" /&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>&lt;/motion.div&gt;</p>
+<p class="p1">);</p>
+<p class="p2"><br></p>
+<p class="p1">// --- 主应用 ---</p>
+<p class="p1">const App = () =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [view, setView] = useState('landing');</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [user, setUser] = useState(null);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [entries, setEntries] = useState([]);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [selectedImage, setSelectedImage] = useState(null);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [isRecording, setIsRecording] = useState(false);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [isSpeaking, setIsSpeaking] = useState(false);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [isSaving, setIsSaving] = useState(false);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [isConverging, setIsConverging] = useState(false);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [transcript, setTranscript] = useState("");</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [messages, setMessages] = useState([]);<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [isAiTyping, setIsAiTyping] = useState(false);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [activeEntry, setActiveEntry] = useState(null);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [threeLoaded, setThreeLoaded] = useState(false);</p>
+<p class="p2"><span class="Apple-converted-space">  </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// 【修改】移除了 musicPlaying, currentSourceIndex 状态和 audioRef</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>useEffect(() =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const script = document.createElement('script');</p>
+<p class="p1"><span class="Apple-converted-space">    </span>script.src = "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";</p>
+<p class="p1"><span class="Apple-converted-space">    </span>script.async = true; script.onload = () =&gt; setThreeLoaded(true); document.head.appendChild(script);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const init = async () =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>if (typeof __initial_auth_token !== 'undefined' &amp;&amp; __initial_auth_token) await signInWithCustomToken(auth, __initial_auth_token);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>else await signInAnonymously(auth);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>};</p>
+<p class="p1"><span class="Apple-converted-space">    </span>init();</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const unsubscribe = onAuthStateChanged(auth, setUser);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>// 【修改】移除了 handleFirstInteraction 音乐激活逻辑</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (SpeechRecognition) {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>recognitionRef.current = new SpeechRecognition(); recognitionRef.current.continuous = true; recognitionRef.current.interimResults = true; recognitionRef.current.lang = 'en-US';<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">      </span>recognitionRef.current.onresult = (e) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">        </span>let interim = ""; for (let i = e.resultIndex; i &lt; e.results.length; ++i) interim += e.results[i][0].transcript;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>setTranscript(interim);<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">      </span>};</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>return () =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>unsubscribe();</p>
+<p class="p1"><span class="Apple-converted-space">    </span>};</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}, []);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// 【修改】移除了音乐强制重载逻辑 useEffect</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>useEffect(() =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (!user) return;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const q = collection(db, 'artifacts', appId, 'public', 'data', 'diaries');</p>
+<p class="p1"><span class="Apple-converted-space">    </span>return onSnapshot(q, (sn) =&gt; setEntries(sn.docs.map(d =&gt; ({ id: d.id, ...d.data() })).sort((a,b)=&gt;b.timestamp - a.timestamp)));</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}, [user]);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const fileInputRef = useRef(null);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const recognitionRef = useRef(null);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const fullHistoryRef = useRef([]);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// 【修改】移除了 toggleMusic 和 handleAudioError 函数</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const callGemini = async (prompt, isInitial = false) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (isAiTyping &amp;&amp; !isInitial) return;<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">    </span>setIsAiTyping(true);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const sysInstruction = isInitial ? "Greeting Ada warmly in English (&lt;20 words). You are a close friend. Ask about this memory." : "Reply warmly in English (&lt;30 words) with empathy.";</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const contents = isInitial ? [{ role: 'user', parts: [{ text: "Greeting!" }] }] : fullHistoryRef.current.concat([{ role: 'user', parts: [{ text: prompt || "..." }] }]);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (!isInitial) fullHistoryRef.current.push({ role: 'user', parts: [{ text: prompt || "..." }] });</p>
+<p class="p1"><span class="Apple-converted-space">    </span>try {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const result = await fetchWithRetry(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {</p>
+<p class="p1"><span class="Apple-converted-space">        </span>method: "POST", headers: { "Content-Type": "application/json" },</p>
+<p class="p1"><span class="Apple-converted-space">        </span>body: JSON.stringify({ contents, systemInstruction: { parts: [{ text: sysInstruction }] } })</p>
+<p class="p1"><span class="Apple-converted-space">      </span>});</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const text = result.candidates?.[0]?.content?.parts?.[0]?.text || "I am here, Ada.";</p>
+<p class="p1"><span class="Apple-converted-space">      </span>fullHistoryRef.current.push({ role: 'model', parts: [{ text }] });</p>
+<p class="p1"><span class="Apple-converted-space">      </span>setMessages(prev =&gt; [...prev, { role: 'model', text }]);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>playGeminiVoice(text);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>} catch (e) { setMessages(prev =&gt; [...prev, { role: 'model', text: "Connection error." }]); } finally { setIsAiTyping(false); }</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const playGeminiVoice = async (text) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>setIsSpeaking(true);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>try {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const result = await fetchWithRetry(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`, {</p>
+<p class="p1"><span class="Apple-converted-space">        </span>method: "POST", headers: { "Content-Type": "application/json" },</p>
+<p class="p1"><span class="Apple-converted-space">        </span>body: JSON.stringify({<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">          </span>contents: [{ parts: [{ text: `Say warmly: ${text}` }] }],<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">          </span>generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } } }<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">        </span>})</p>
+<p class="p1"><span class="Apple-converted-space">      </span>});</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const audioData = result.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>if (audioData) {</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const audioUrl = pcmToWav(audioData); const audio = new Audio(audioUrl);</p>
+<p class="p1"><span class="Apple-converted-space">        </span>audio.onended = () =&gt; { setIsSpeaking(false); URL.revokeObjectURL(audioUrl); }; audio.play().catch(e =&gt; console.warn(e));</p>
+<p class="p1"><span class="Apple-converted-space">      </span>} else { setIsSpeaking(false); }</p>
+<p class="p1"><span class="Apple-converted-space">    </span>} catch (e) { setIsSpeaking(false); }</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const saveMemory = async () =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (!user || fullHistoryRef.current.length === 0) return;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>setIsConverging(true); setIsSaving(true);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>try {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const sumRes = await fetchWithRetry(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {</p>
+<p class="p1"><span class="Apple-converted-space">        </span>method: "POST", headers: { "Content-Type": "application/json" },</p>
+<p class="p1"><span class="Apple-converted-space">        </span>body: JSON.stringify({<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">          </span>contents: [{ role: 'user', parts: [{ text: `Summarize discussion in 50 words with emotional advice. No poetry. Title in 3 words. Return JSON: {"memorySummary": "...", "gardenTitle": "...", "encouragement": "..."}` }] }],<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">          </span>systemInstruction: { parts: [{ text: "You are a warm, direct archivist friend." }] }<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">        </span>})</p>
+<p class="p1"><span class="Apple-converted-space">      </span>});</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const data = safeJsonParse(sumRes.candidates?.[0]?.content?.parts?.[0]?.text);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const compressedImage = await compressImage(selectedImage);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const entryId = Date.now().toString();</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const newEntry = { id: entryId, ...data, image: compressedImage, timestamp: Date.now(), date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) };</p>
+<p class="p1"><span class="Apple-converted-space">      </span>await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'diaries', entryId), newEntry);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>await new Promise(r =&gt; setTimeout(r, 1500));</p>
+<p class="p1"><span class="Apple-converted-space">      </span>setActiveEntry(newEntry); setView('detail'); setMessages([]); setSelectedImage(null); setTranscript(""); fullHistoryRef.current = [];</p>
+<p class="p1"><span class="Apple-converted-space">    </span>} catch (e) { console.error(e); } finally { setIsSaving(false); setIsConverging(false); }</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>return (</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;div className="min-h-screen bg-black text-zinc-100 font-sans select-none overflow-hidden"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>{/* 【修改】移除了 &lt;audio&gt; 标签 */}</p>
+<p class="p2"><span class="Apple-converted-space">      </span></p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;AnimatePresence&gt;{isSaving &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-3xl flex flex-col items-center justify-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;motion.div animate={{ rotate: [0, 360], scale: [1, 1.3, 1] }} transition={{ repeat: Infinity, duration: 3 }}&gt;&lt;Zap size={64} className="text-amber-100/10 blur-2xl absolute" /&gt;&lt;Sparkles size={48} className="text-amber-100/40 animate-pulse" /&gt;&lt;/motion.div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;p className="mt-12 text-[8px] tracking-[1.5em] uppercase font-bold text-amber-100/20"&gt;Preserving Fragment...&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/motion.div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>)}&lt;/AnimatePresence&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;nav className="fixed top-0 left-0 w-full h-20 bg-gradient-to-b from-black/90 to-transparent z-50 flex items-center justify-between px-10"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="flex items-center gap-4 cursor-pointer group" onClick={() =&gt; { setView('landing'); setActiveEntry(null); }}&gt;&lt;Library size={18} className="opacity-20 group-hover:opacity-100 transition-opacity" /&gt;&lt;div className="text-xs tracking-[0.6em] font-light uppercase opacity-60 group-hover:opacity-100 transition-opacity" style={{ fontFamily: FONTS.serif }}&gt;ADA'S MEMORY MUSEUM&lt;/div&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="flex gap-14 text-[9px] tracking-[0.4em] font-medium opacity-30"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;button className={`hover:opacity-100 uppercase transition-colors ${view === 'garden' ? 'text-amber-100 opacity-100' : ''}`} onClick={() =&gt; setView('garden')}&gt;Garden&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;button className={`hover:opacity-100 uppercase transition-colors ${view === 'gallery' ? 'text-amber-100 opacity-100' : ''}`} onClick={() =&gt; setView('gallery')}&gt;MEMORY&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;button className={`hover:opacity-100 uppercase transition-colors ${view === 'info' ? 'text-amber-100 opacity-100' : ''}`} onClick={() =&gt; setView('info')}&gt;INFO&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>{/* 【修改】移除了 MUSIC 导航按钮 */}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>{/* 【修改】移除了音量切换按钮 */}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/nav&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;main className="relative h-screen flex flex-col items-center justify-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;AnimatePresence mode="wait"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>{view === 'landing' &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;motion.div key="landing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-center z-10 px-6 mt-20"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;h1 className="text-8xl md:text-[12rem] font-light italic mb-6 tracking-tighter text-white/80" style={{ fontFamily: FONTS.serif }}&gt;Gather&lt;/h1&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;p className="text-[10px] tracking-[1em] uppercase mb-16 opacity-30 italic"&gt;Transmute light into artifacts&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;button onClick={() =&gt; fileInputRef.current.click()} className="px-16 py-6 border border-white/5 rounded-full hover:bg-white hover:text-black uppercase tracking-[0.6em] text-[10px] font-bold transition-all"&gt;Enshrine Photo&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={(e) =&gt; { const f = e.target.files[0]; if(f) { const r = new FileReader(); r.onload = (ev) =&gt; { setSelectedImage(ev.target.result); setView('interactive'); callGemini("", true); }; r.readAsDataURL(f); } }} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/motion.div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>)}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">          </span>{view === 'interactive' &amp;&amp; selectedImage &amp;&amp; threeLoaded &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;motion.div key="interactive" className="w-full h-full flex flex-col items-center justify-center relative"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;SculptureRenderer src={selectedImage} isConverging={isConverging} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div className="absolute top-24 w-full z-40 flex flex-col items-center max-w-4xl px-10 pointer-events-none"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;AnimatePresence mode="wait"&gt;{messages.length &gt; 0 &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;motion.div key={messages[messages.length-1].text} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="w-full max-w-2xl py-6"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div className="px-10 py-5 bg-black/40 backdrop-blur-2xl rounded-3xl border border-white/5 relative shadow-2xl text-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;p className="text-lg md:text-xl font-light italic text-amber-50/80 leading-relaxed" style={{ fontFamily: FONTS.serif }}&gt;{messages[messages.length - 1].text}&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>{isSpeaking &amp;&amp; &lt;div className="mt-3 flex justify-center gap-1 h-1 items-center opacity-30"&gt;{[1, 2, 3, 4, 5].map(i =&gt; &lt;motion.div key={i} animate={{ height: [4, 12, 4] }} transition={{ repeat: Infinity, duration: 0.6, delay: i*0.08 }} className="w-0.5 bg-amber-100" /&gt;)}&lt;/div&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/motion.div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>)}&lt;/AnimatePresence&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;AnimatePresence&gt;{isRecording &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="absolute bottom-[200px] z-50 pointer-events-none w-full flex justify-center px-10"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div className="px-6 py-3 bg-black/50 backdrop-blur-md rounded-full border border-white/5 shadow-xl"&gt;&lt;p className="text-sm font-light italic text-amber-50/40 text-center" style={{ fontFamily: FONTS.serif }}&gt;{transcript || "Listening to your voice..."}&lt;/p&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/motion.div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>)}&lt;/AnimatePresence&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div className="fixed bottom-0 left-0 w-full p-20 flex flex-col items-center z-30 bg-gradient-to-t from-black via-black/40 to-transparent"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div className="flex items-center gap-16"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;button onClick={() =&gt; { setView('landing'); setSelectedImage(null); setMessages([]); }} className="w-14 h-14 rounded-full border border-white/5 flex items-center justify-center opacity-30 hover:opacity-100 transition-opacity"&gt;&lt;X size={18} strokeWidth={1} /&gt;&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;button onMouseDown={() =&gt; { recognitionRef.current.start(); setIsRecording(true); setTranscript(""); }} onMouseUp={() =&gt; { setIsRecording(false); recognitionRef.current.stop(); setTimeout(() =&gt; { if (transcript) callGemini(transcript, false); }, 200); }} className={`w-28 h-28 rounded-full flex items-center justify-center transition-all ${isRecording ? 'bg-amber-100 scale-95 shadow-[0_0_40px_rgba(251,191,36,0.2)]' : 'bg-white/5 border border-white/10'}`}&gt;&lt;Mic size={32} className={isRecording ? 'text-black' : 'text-amber-100/50'} strokeWidth={1} /&gt;&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;button onClick={saveMemory} className="w-14 h-14 rounded-full border border-white/5 flex items-center justify-center opacity-30 hover:opacity-100 transition-opacity"&gt;&lt;Save size={18} strokeWidth={1} /&gt;&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/motion.div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>)}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">          </span>{view === 'gallery' &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;motion.div key="gallery" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="w-full max-w-7xl px-12 py-20 overflow-y-auto h-full pb-64 pt-24 mt-20 scrollbar-hide"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div className="flex flex-col items-center mb-32 text-center gap-4"&gt;&lt;Library className="opacity-10" size={48} /&gt;&lt;h2 className="text-7xl font-light italic text-white/50" style={{ fontFamily: FONTS.serif }}&gt;Archive Hall&lt;/h2&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div className="grid grid-cols-1 md:grid-cols-3 gap-x-12 gap-y-24"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>{entries.map((e) =&gt; (</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;motion.div key={e.id} whileHover={{ y: -15 }} onClick={() =&gt; { setActiveEntry(e); setView('detail'); }} className="cursor-pointer group"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div className="aspect-[3/4] bg-zinc-900/40 rounded-sm overflow-hidden border border-white/5 shadow-2xl relative transition-all group-hover:border-white/20"&gt;&lt;img src={e.image} className="w-full h-full object-cover grayscale opacity-30 group-hover:grayscale-0 group-hover:opacity-100 transition-all duration-1000" /&gt;&lt;div className="absolute inset-0 p-8 flex flex-col justify-end"&gt;&lt;h3 className="text-lg font-light italic text-white/70" style={{ fontFamily: FONTS.serif }}&gt;{e.gardenTitle}&lt;/h3&gt;&lt;/div&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/motion.div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/motion.div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>)}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">          </span>{view === 'info' &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;motion.div key="info" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="h-full flex flex-col items-center justify-center text-center px-10 max-w-3xl mx-auto"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;BookOpen size={40} className="opacity-20 mb-8" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;h2 className="text-4xl font-light italic mb-6 text-amber-50/80" style={{ fontFamily: FONTS.serif }}&gt;Project Philosophy&lt;/h2&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;p className="text-sm font-light leading-loose text-zinc-400 mb-10 italic"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>Ada's Memory Museum is a digital ritual for the preservation of transient light.<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                </span>By transmuting photography and voice into interactive artifacts, we create a sanctuary<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                </span>where memories breathe through algorithmic motion and lyrical echoes.</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div className="flex gap-10 opacity-30 text-[9px] tracking-[0.4em] uppercase font-bold"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                 </span>&lt;span&gt;v1.2.0&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                 </span>&lt;span&gt;Ritual Core&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                 </span>&lt;span&gt;AI Archivist&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/motion.div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>)}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">          </span>{/* 【修改】移除了 view === 'music' 的视图内容 */}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">          </span>{view === 'detail' &amp;&amp; activeEntry &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;motion.div key="detail" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-[80] bg-black/95 flex items-center justify-center p-8 backdrop-blur-3xl"&gt;&lt;button onClick={() =&gt; setView('gallery')} className="absolute top-10 right-10 p-4 opacity-20 hover:opacity-100 transition-opacity"&gt;&lt;X size={32} /&gt;&lt;/button&gt;&lt;MemoryArtifact entry={activeEntry} onDelete={(id) =&gt; deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'diaries', id)).then(() =&gt; setView('gallery'))} /&gt;&lt;/motion.div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>)}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">          </span>{view === 'garden' &amp;&amp; threeLoaded &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;motion.div key="garden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="w-full h-full bg-black"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>{entries.length &gt; 0 ? &lt;GardenVRGallery entries={entries} /&gt; : &lt;div className="w-full h-full flex items-center justify-center text-white/20 uppercase tracking-[1em] text-xs"&gt;No fragments preserved&lt;/div&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/motion.div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>)}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/AnimatePresence&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/main&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;div className="fixed bottom-0 left-0 w-full h-[1px] bg-white/5 z-40" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>);</p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">// --- 工具：2D 噪声生成 ---</p>
+<p class="p1">function PseudoNoise2D(seed) {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const p = new Uint8Array(512);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const permutation = Array.from({ length: 256 }, (_, i) =&gt; i).sort(() =&gt; Math.sin(seed++) * 10000 % 1);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>for (let i = 0; i &lt; 256; i++) p[i] = p[i + 256] = permutation[i];</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const fade = t =&gt; t * t * t * (t * (t * 6 - 15) + 10);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const lerp = (t, a, b) =&gt; a + t * (b - a);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const grad = (hash, x, y, z) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const h = hash &amp; 15; const u = h &lt; 8 ? x : y; const v = h &lt; 4 ? y : h === 12 || h === 14 ? x : z;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>return ((h &amp; 1) === 0 ? u : -u) + ((h &amp; 2) === 0 ? v : -v);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p1"><span class="Apple-converted-space">  </span>return (x, y, z = 0) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const X = Math.floor(x) &amp; 255; const Y = Math.floor(y) &amp; 255; const Z = Math.floor(z) &amp; 255;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>x -= Math.floor(x); y -= Math.floor(y); z -= Math.floor(z);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const u = fade(x), v = fade(y), w = fade(z);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const A = p[X] + Y, AA = p[A] + Z, AB = p[A + 1] + Z, B = p[X + 1] + Y, BA = p[B] + Z, BB = p[B + 1] + Z;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>return lerp(w, lerp(v, lerp(u, grad(p[AA], x, y, z), grad(p[BA], x - 1, y, z)), lerp(u, grad(p[AB], x, y - 1, z), grad(p[BB], x - 1, y - 1, z))), lerp(v, lerp(u, grad(p[BA + 1], x, y, z - 1), grad(p[BB + 1], x - 1, y, z - 1)), lerp(u, grad(p[AB + 1], x, y - 1, z - 1), grad(p[BB + 1], x - 1, y - 1, z - 1))));</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p1">}</p>
+<p class="p2"><br></p>
+<p class="p1">export default App;</p>
+</body>
+</html>
